@@ -1,11 +1,11 @@
 :root {
-  color-scheme: light;
+  color-scheme: var(--vscode-color-scheme, light dark);
 
-  --bg: light-dark(#fff, #1e1e2e);
-  --fg: light-dark(#000, #cdd6f4);
-  --surface: light-dark(#faeff9, #30303e);
-  --accent: light-dark(#d3bae3, #89b4fa);
-  --muted: light-dark(#9ca0b0, #6c7086);
+  --bg: var(--vscode-editor-background, #fff);
+  --fg: var(--vscode-editor-foreground, #000);
+  --surface: var(--vscode-sideBar-background, var(--vscode-editorWidget-background, #f3f3f3));
+  --accent: var(--vscode-focusBorder, #007fd4);
+  --muted: var(--vscode-descriptionForeground, #6c6c6c);
 }
 
 * {
@@ -97,6 +97,7 @@ main {
   height: 100%;
   overflow: auto;
   z-index: 0;
+  background: var(--vscode-editor-background, #1e1e1e);
 }
 
 #status {

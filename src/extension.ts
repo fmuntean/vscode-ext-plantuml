@@ -25,14 +25,13 @@ export function activate(context: vscode.ExtensionContext) {
       );
 
       currentPanel.webview.html = getWebviewContent(context, currentPanel.webview);
-
       currentPanel.webview.onDidReceiveMessage(
         async (message) => {
           try {
             if (message.command === 'download') {
               const svgMatch = message.content.match(/<svg[\s\S]*?<\/svg>/i);
               let cleanContent = svgMatch ? svgMatch[0] : message.content;
-              cleanContent = cleanContent.replace(/(<svg[^>]*>)/i, '$1<style>svg { background-color: white !important; }</style><rect width="100%" height="100%" fill="white"/>');
+              cleanContent = cleanContent.replace(/(<svg[^>]*>)/i, '$1');
 
               const uri = await vscode.window.showSaveDialog({
                 filters: { 'SVG files': ['svg'] },
@@ -50,7 +49,7 @@ export function activate(context: vscode.ExtensionContext) {
                 return;
               }
               let cleanSvg = svgMatch[0];
-              cleanSvg = cleanSvg.replace(/(<svg[^>]*>)/i, '$1<style>svg { background-color: white !important; }</style><rect width="100%" height="100%" fill="white"/>');
+              cleanSvg = cleanSvg.replace(/(<svg[^>]*>)/i, '$1');
 
               const uri = await vscode.window.showSaveDialog({
                 filters: { 'PNG files': ['png'] },
@@ -75,7 +74,7 @@ export function activate(context: vscode.ExtensionContext) {
                     await vscode.workspace.fs.writeFile(svgUri, Buffer.from(cleanSvg, 'utf8'));
                     
                     const resvg = new Resvg(Buffer.from(cleanSvg), {
-                      background: '#ffffff'
+                      background: 'transparent'
                     });
                     const pngData = resvg.render();
                     const pngBuffer = pngData.asPng();
@@ -178,7 +177,8 @@ function getWebviewContent(context: vscode.ExtensionContext, webview: vscode.Web
   <link rel="stylesheet" href="${mainCssUri}">
   <style>
     body {
-      background-color: white;
+      background-color: var(--vscode-editor-background, #1e1e1e);
+      color: var(--vscode-editor-foreground, #cccccc);
       margin: 0;
       padding: 0;
       overflow: hidden;
@@ -205,7 +205,8 @@ function getWebviewContent(context: vscode.ExtensionContext, webview: vscode.Web
       top: 10px;
       left: 10px;
       z-index: 1000;
-      background: rgba(255, 255, 255, 0.8);
+      background: var(--vscode-editorWidget-background, rgba(37, 37, 38, 0.95));
+      color: var(--vscode-editorWidget-foreground, var(--vscode-editor-foreground, #cccccc));
       padding: 4px 8px;
     }
     .controls {
@@ -215,7 +216,8 @@ function getWebviewContent(context: vscode.ExtensionContext, webview: vscode.Web
       z-index: 10;
       display: flex;
       gap: 8px;
-      background: rgba(255, 255, 255, 0.9);
+      background: var(--vscode-editorWidget-background, rgba(37, 37, 38, 0.95));
+      color: var(--vscode-editorWidget-foreground, var(--vscode-editor-foreground, #cccccc));
       padding: 8px;
       border-radius: 6px;
       box-shadow: 0 2px 6px rgba(0,0,0,0.2);
@@ -224,11 +226,12 @@ function getWebviewContent(context: vscode.ExtensionContext, webview: vscode.Web
       cursor: pointer;
       padding: 4px 10px;
       border: 1px solid #ccc;
-      background: white;
+      background: var(--vscode-button-secondaryBackground, var(--vscode-editorWidget-background, #3c3c3c));
+      color: var(--vscode-button-secondaryForeground, var(--vscode-editor-foreground, #cccccc));
       border-radius: 4px;
     }
     .controls button:hover {
-      background: #f0f0f0;
+      background: var(--vscode-button-secondaryHoverBackground, var(--vscode-toolbar-hoverBackground, #505050));
     }
   </style>
 </head>
@@ -365,7 +368,9 @@ function getWebviewContent(context: vscode.ExtensionContext, webview: vscode.Web
              lastRenderedText = message.text;
 
              const lines = message.text.split(/\\r\\n|\\r|\\n/);
-             window.plantuml.render(lines, "out");
+             const isDarkTheme = document.body.classList.contains('vscode-dark') ||
+               document.body.classList.contains('vscode-high-contrast');
+             window.plantuml.render(lines, "out", { dark: isDarkTheme });
           } catch(e) {
              console.error("Rendering error:", e);
           }
