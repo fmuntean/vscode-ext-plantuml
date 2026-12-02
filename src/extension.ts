@@ -1,6 +1,12 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
-import { Resvg } from '@resvg/resvg-js';
+
+let Resvg: any;
+try {
+  Resvg = require('@resvg/resvg-js').Resvg;
+} catch {
+  // PNG export is optional when no compatible native binary is installed.
+}
 
 export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(vscode.window.registerCustomEditorProvider(
@@ -48,6 +54,10 @@ export function activate(context: vscode.ExtensionContext) {
               }
             }
             if (message.command === 'download-png') {
+              if (!Resvg) {
+                vscode.window.showWarningMessage('PNG export is unavailable because no compatible resvg native binary is installed.');
+                return;
+              }
               const svgMatch = message.content.match(/<svg[\s\S]*?<\/svg>/i);
               if (!svgMatch) {
                 vscode.window.showErrorMessage('Error: Could not locate SVG element in the preview payload.');
@@ -167,6 +177,10 @@ class PlantUmlPreviewProvider implements vscode.CustomTextEditorProvider {
 }
 
 async function handleDownload(message: any) {
+  if (message.command === 'download-png' && !Resvg) {
+    vscode.window.showWarningMessage('PNG export is unavailable because no compatible resvg native binary is installed.');
+    return;
+  }
   const svgMatch = message.content?.match(/<svg[\s\S]*?<\/svg>/i);
   if (!svgMatch) return;
   const isPng = message.command === 'download-png';
@@ -222,6 +236,7 @@ function getWebviewContent(context: vscode.ExtensionContext, webview: vscode.Web
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource} data: blob:; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}' 'wasm-unsafe-eval' ${webview.cspSource}; font-src ${webview.cspSource} data:; base-uri 'none'; form-action 'none';" />
   <title>PlantUML Live Preview</title>
   <link rel="stylesheet" href="${mainCssUri}">
   <style>

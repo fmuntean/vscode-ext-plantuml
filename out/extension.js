@@ -37,7 +37,13 @@ exports.activate = activate;
 exports.deactivate = deactivate;
 const vscode = __importStar(require("vscode"));
 const path = __importStar(require("path"));
-const resvg_js_1 = require("@resvg/resvg-js");
+let Resvg;
+try {
+    Resvg = require('@resvg/resvg-js').Resvg;
+}
+catch {
+    // PNG export is optional when no compatible native binary is installed.
+}
 function activate(context) {
     context.subscriptions.push(vscode.window.registerCustomEditorProvider('plantuml-preview.document', new PlantUmlPreviewProvider(context), { webviewOptions: { retainContextWhenHidden: true } }));
     let currentPanel = undefined;
@@ -71,6 +77,10 @@ function activate(context) {
                         }
                     }
                     if (message.command === 'download-png') {
+                        if (!Resvg) {
+                            vscode.window.showWarningMessage('PNG export is unavailable because no compatible resvg native binary is installed.');
+                            return;
+                        }
                         const svgMatch = message.content.match(/<svg[\s\S]*?<\/svg>/i);
                         if (!svgMatch) {
                             vscode.window.showErrorMessage('Error: Could not locate SVG element in the preview payload.');
@@ -97,7 +107,7 @@ function activate(context) {
                                     // Explicit SVG dumping per previous requirement
                                     const svgUri = vscode.Uri.file(finalUri.fsPath.replace(/\.png$/i, '.svg'));
                                     await vscode.workspace.fs.writeFile(svgUri, Buffer.from(cleanSvg, 'utf8'));
-                                    const resvg = new resvg_js_1.Resvg(Buffer.from(cleanSvg), {
+                                    const resvg = new Resvg(Buffer.from(cleanSvg), {
                                         background: 'transparent'
                                     });
                                     const pngData = resvg.render();
@@ -169,6 +179,10 @@ class PlantUmlPreviewProvider {
     }
 }
 async function handleDownload(message) {
+    if (message.command === 'download-png' && !Resvg) {
+        vscode.window.showWarningMessage('PNG export is unavailable because no compatible resvg native binary is installed.');
+        return;
+    }
     const svgMatch = message.content?.match(/<svg[\s\S]*?<\/svg>/i);
     if (!svgMatch)
         return;
@@ -183,7 +197,7 @@ async function handleDownload(message) {
         await vscode.workspace.fs.writeFile(uri, Buffer.from(svgMatch[0], 'utf8'));
         return;
     }
-    const resvg = new resvg_js_1.Resvg(Buffer.from(svgMatch[0]), { background: 'transparent' });
+    const resvg = new Resvg(Buffer.from(svgMatch[0]), { background: 'transparent' });
     await vscode.workspace.fs.writeFile(uri, resvg.render().asPng());
 }
 function updateWebviewFromActiveEditor(panel) {
@@ -214,6 +228,7 @@ function getWebviewContent(context, webview) {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource} data: blob:; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}' 'wasm-unsafe-eval' ${webview.cspSource}; font-src ${webview.cspSource} data:; base-uri 'none'; form-action 'none';" />
   <title>PlantUML Live Preview</title>
   <link rel="stylesheet" href="${mainCssUri}">
   <style>
