@@ -33,6 +33,18 @@
         ]
       }
     ],
+    "customEditors": [
+      {
+        "viewType": "plantuml-preview.document",
+        "displayName": "PlantUML Preview",
+        "selector": [
+          { "filenamePattern": "*.puml" },
+          { "filenamePattern": "*.pu" },
+          { "filenamePattern": "*.plantuml" }
+        ],
+        "priority": "option"
+      }
+    ],
     "commands": [
       {
         "command": "plantuml-preview.start",

@@ -39,6 +39,7 @@ const vscode = __importStar(require("vscode"));
 const path = __importStar(require("path"));
 const resvg_js_1 = require("@resvg/resvg-js");
 function activate(context) {
+    context.subscriptions.push(vscode.window.registerCustomEditorProvider('plantuml-preview.document', new PlantUmlPreviewProvider(context), { webviewOptions: { retainContextWhenHidden: true } }));
     let currentPanel = undefined;
     const openPreview = () => {
         const columnToShowIn = vscode.window.activeTextEditor
@@ -138,6 +139,52 @@ function activate(context) {
             updateWebviewFromEditor(currentPanel, editor.document);
         }
     }));
+}
+class PlantUmlPreviewProvider {
+    context;
+    constructor(context) {
+        this.context = context;
+    }
+    async resolveCustomTextEditor(document, panel) {
+        panel.webview.options = {
+            enableScripts: true,
+            localResourceRoots: [vscode.Uri.file(path.join(this.context.extensionPath, 'media'))]
+        };
+        const update = () => panel.webview.postMessage({
+            command: 'update', text: document.getText(), uri: document.uri.toString()
+        });
+        panel.webview.onDidReceiveMessage(async (message) => {
+            if (message.command === 'ready')
+                update();
+            if (message.command === 'download' || message.command === 'download-png') {
+                await handleDownload(message);
+            }
+        });
+        panel.webview.html = getWebviewContent(this.context, panel.webview);
+        const changeSubscription = vscode.workspace.onDidChangeTextDocument(event => {
+            if (event.document === document)
+                update();
+        });
+        panel.onDidDispose(() => changeSubscription.dispose());
+    }
+}
+async function handleDownload(message) {
+    const svgMatch = message.content?.match(/<svg[\s\S]*?<\/svg>/i);
+    if (!svgMatch)
+        return;
+    const isPng = message.command === 'download-png';
+    const uri = await vscode.window.showSaveDialog({
+        filters: { [isPng ? 'PNG files' : 'SVG files']: [isPng ? 'png' : 'svg'] },
+        defaultUri: vscode.Uri.file(isPng ? 'diagram.png' : 'diagram.svg')
+    });
+    if (!uri)
+        return;
+    if (!isPng) {
+        await vscode.workspace.fs.writeFile(uri, Buffer.from(svgMatch[0], 'utf8'));
+        return;
+    }
+    const resvg = new resvg_js_1.Resvg(Buffer.from(svgMatch[0]), { background: 'transparent' });
+    await vscode.workspace.fs.writeFile(uri, resvg.render().asPng());
 }
 function updateWebviewFromActiveEditor(panel) {
     const editor = vscode.window.activeTextEditor;
@@ -326,6 +373,7 @@ function getWebviewContent(context, webview) {
 
       try {
         plantumlLoad();
+        vscode.postMessage({ command: 'ready' });
       } catch(err) {
         console.error("Error loading plantuml:", err);
       }
