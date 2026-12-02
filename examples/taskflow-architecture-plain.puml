@@ -1,0 +1,72 @@
+@startuml
+title TaskFlow — Layered Application Architecture
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam componentStyle rectangle
+
+actor "User" as user
+
+package "Client Layer" {
+  [Web App] as web
+  [Mobile App] as mobile
+}
+
+package "Edge Layer" {
+  [CDN] as cdn
+  [API Gateway] as gateway
+  [Authentication\nMiddleware] as auth
+}
+
+package "Application Layer" {
+  package "Task Management" {
+    [Task Controller] as taskController
+    [Task Service] as taskService
+    [Task Repository] as taskRepo
+  }
+
+  package "Collaboration" {
+    [Comment Service] as commentService
+    [Notification Service] as notificationService
+  }
+
+  package "Identity" {
+    [User Service] as userService
+    [Permission Service] as permissionService
+  }
+}
+
+package "Infrastructure Layer" {
+  database "Task Database" as taskDb
+  database "User Database" as userDb
+  queue "Event Queue" as eventQueue
+  [Email Provider] as email
+  cloud "Object Storage" as storage
+}
+
+user --> web
+user --> mobile
+
+web --> cdn
+mobile --> gateway
+cdn --> gateway
+gateway --> auth
+
+auth --> taskController
+auth --> userService
+
+taskController --> taskService
+taskService --> permissionService
+taskService --> taskRepo
+taskService --> eventQueue
+
+taskRepo --> taskDb
+userService --> userDb
+
+eventQueue --> notificationService
+notificationService --> email
+notificationService --> storage
+commentService --> taskDb
+commentService --> eventQueue
+
+@enduml

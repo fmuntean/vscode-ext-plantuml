@@ -1,0 +1,92 @@
+@startuml
+title TaskFlow — Layered Application Architecture
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam componentStyle rectangle
+skinparam defaultFontColor #E6EDF3
+skinparam titleFontColor #F0C674
+skinparam packageFontColor #7DCFFF
+skinparam packageBorderColor #4C78A8
+skinparam packageBackgroundColor #17212B
+skinparam componentFontColor #E6EDF3
+skinparam componentBorderColor #56B6C2
+skinparam componentBackgroundColor #263746
+skinparam ArrowColor #A9B7C6
+skinparam actorFontColor #F0C674
+skinparam actorBorderColor #F0C674
+skinparam databaseFontColor #111111
+skinparam cloudFontColor #111111
+skinparam queueFontColor #111111
+skinparam packageFontColor<<Edge>> #0000FF
+skinparam componentBackgroundColor<<Notify>> #6B3FA0
+skinparam componentBorderColor<<Notify>> #D7B8FF
+skinparam componentFontColor<<Notify>> #FFFFFF
+skinparam componentFontColor<<TaskService>> #FF0000
+
+actor "User" as user
+
+package "Client Layer" {
+  [Web App] as web
+  [Mobile App] as mobile
+}
+
+  package "Edge Layer" <<Edge>> #9a2c88 {
+
+  [CDN] as cdn
+  [API Gateway] as gateway
+  [Authentication\nMiddleware] as auth
+}
+
+package "Application Layer" {
+  package "Task Management" {
+    [Task Controller] as taskController
+    [Task Service] <<TaskService>> as taskService
+    [Task Repository] as taskRepo
+  }
+
+  package "Collaboration" {
+    [Comment Service] as commentService
+    [Notification Service] <<Notify>> as notificationService
+  }
+
+  package "Identity" {
+    [User Service] as userService
+    [Permission Service] as permissionService
+  }
+}
+
+package "Infrastructure Layer" {
+  database "Task Database" as taskDb
+  database "User Database" as userDb
+  queue "Event Queue" as eventQueue
+  [Email Provider] as email
+  cloud "Object Storage" as storage
+}
+
+user --> web
+user --> mobile
+
+web --> cdn
+mobile --> gateway
+cdn --> gateway
+gateway --> auth
+
+auth --> taskController
+auth --> userService
+
+taskController --> taskService
+taskService --> permissionService
+taskService --> taskRepo
+taskService --> eventQueue
+
+taskRepo --> taskDb
+userService --> userDb
+
+eventQueue --> notificationService
+notificationService --> email
+notificationService --> storage
+commentService --> taskDb
+commentService --> eventQueue
+
+@enduml
