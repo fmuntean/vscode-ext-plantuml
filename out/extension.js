@@ -206,7 +206,6 @@ function getWebviewContent(context, webview) {
     const plantumlScriptPathOnDisk = vscode.Uri.file(path.join(context.extensionPath, 'media', 'plantuml.js'));
     const vizGlobalScriptPathOnDisk = vscode.Uri.file(path.join(context.extensionPath, 'media', 'viz-global.js'));
     const mainCssPathOnDisk = vscode.Uri.file(path.join(context.extensionPath, 'media', 'main.css'));
-    const plantumlScriptUri = webview.asWebviewUri(plantumlScriptPathOnDisk);
     const vizGlobalScriptUri = webview.asWebviewUri(vizGlobalScriptPathOnDisk);
     const mainCssUri = webview.asWebviewUri(mainCssPathOnDisk);
     const nonce = getNonce();
@@ -289,9 +288,9 @@ function getWebviewContent(context, webview) {
     <div id="out"></div>
   </div>
 
-  <script nonce="${nonce}" src="${plantumlScriptUri}"></script>
   <script nonce="${nonce}" src="${vizGlobalScriptUri}"></script>
-  <script nonce="${nonce}">
+  <script nonce="${nonce}" type="module">
+    import { render } from "${webview.asWebviewUri(vscode.Uri.file(path.join(context.extensionPath, 'media', 'plantuml.js')))}";
     (function() {
       const vscode = acquireVsCodeApi();
       const loading = document.getElementById("loading");
@@ -307,6 +306,25 @@ function getWebviewContent(context, webview) {
 
       function updateTransform() {
         out.style.transform = \`translate(\${translateX}px, \${translateY}px) scale(\${scale})\`;
+      }
+
+      function fitDiagram() {
+        const svg = out.querySelector('svg');
+        if (!svg) return false;
+        const bounds = svg.getBoundingClientRect();
+        const viewport = container.getBoundingClientRect();
+        if (!bounds.width || !bounds.height || !viewport.width || !viewport.height) return false;
+        const padding = 24;
+        scale = Math.min((viewport.width - padding * 2) / bounds.width, (viewport.height - padding * 2) / bounds.height, 1);
+        translateX = (viewport.width - bounds.width * scale) / 2;
+        translateY = (viewport.height - bounds.height * scale) / 2;
+        updateTransform();
+        return true;
+      }
+
+      function fitDiagramWhenReady(attempts = 20) {
+        if (fitDiagram() || attempts <= 0) return;
+        requestAnimationFrame(() => fitDiagramWhenReady(attempts - 1));
       }
 
       function zoom(delta, clientX, clientY) {
@@ -371,12 +389,7 @@ function getWebviewContent(context, webview) {
         }
       });
 
-      try {
-        plantumlLoad();
-        vscode.postMessage({ command: 'ready' });
-      } catch(err) {
-        console.error("Error loading plantuml:", err);
-      }
+      vscode.postMessage({ command: 'ready' });
 
       let currentUri = null;
       let lastRenderedText = null;
@@ -413,7 +426,8 @@ function getWebviewContent(context, webview) {
              const lines = message.text.split(/\\r\\n|\\r|\\n/);
              const isDarkTheme = document.body.classList.contains('vscode-dark') ||
                document.body.classList.contains('vscode-high-contrast');
-             window.plantuml.render(lines, "out", { dark: isDarkTheme });
+             render(lines, "out", { dark: isDarkTheme });
+             fitDiagramWhenReady();
           } catch(e) {
              console.error("Rendering error:", e);
           }
